@@ -60,7 +60,7 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
                     put("type", "array")
                     put(
                         "description",
-                        "Optional list of categories to filter search results by: `github`, `research`, empty value means no filtering, default value is empty"
+                        "Optional list of categories to filter search results by: `developer`, `research`, `pdf`, `gov` (`developer` and `gov` cannot be combined with other categories), empty value means no filtering, default value is empty"
                     )
                     put("items", buildJsonObject {
                         put("type", "string")
@@ -131,27 +131,7 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
             val payload = json.parseToJsonElement(bodyString).jsonObject
             val data = payload["data"]?.jsonObject ?: error("empty response data")
             val resultData = json.decodeFromJsonElement<FirecrawlSearchResultData>(data)
-            val result = buildList {
-                resultData.web?.forEach { item ->
-                    add(SearchResultItem(title = item.title, url = item.url, text = item.description))
-                }
-
-                resultData.news?.forEach { item ->
-                    add(
-                        SearchResultItem(
-                            title = item.title,
-                            url = item.url,
-                            text = """
-                                ${item.snippet}
-                                ${item.date}
-                            """.trimIndent()
-                        )
-                    )
-                }
-            }
-            SearchResult(
-                items = result
-            )
+            mapSearchResult(resultData)
         }
     }
 
@@ -199,7 +179,7 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
             }
 
             val data = payload["data"]?.jsonObject ?: error("empty response data")
-            val markdown = data["markdown"]?.jsonPrimitive?.content ?: ""
+            val markdown = data["markdown"]?.jsonPrimitive?.contentOrNull ?: ""
 
             ScrapedResult(
                 urls = listOf(
@@ -224,21 +204,50 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
             else -> null
         }
     }
+    internal fun mapSearchResult(resultData: FirecrawlSearchResultData): SearchResult {
+        val result = buildList {
+            resultData.web?.forEach { item ->
+                val url = item.url?.takeIf { it.isNotBlank() } ?: return@forEach
+                add(
+                    SearchResultItem(
+                        title = item.title?.takeIf { it.isNotBlank() } ?: url,
+                        url = url,
+                        text = item.description.orEmpty(),
+                    )
+                )
+            }
+
+            resultData.news?.forEach { item ->
+                val url = item.url?.takeIf { it.isNotBlank() } ?: return@forEach
+                val snippet = item.snippet?.takeIf { it.isNotBlank() }
+                val date = item.date?.takeIf { it.isNotBlank() }
+                add(
+                    SearchResultItem(
+                        title = item.title?.takeIf { it.isNotBlank() } ?: url,
+                        url = url,
+                        text = listOfNotNull(snippet, date).joinToString("\n"),
+                        publishedDate = date,
+                    )
+                )
+            }
+        }
+        return SearchResult(items = result)
+    }
 }
 
 @Serializable
 data class FirecrawlSearchResultWebItem(
-    val url: String,
-    val title: String,
-    val description: String,
+    val url: String? = null,
+    val title: String? = null,
+    val description: String? = null,
 )
 
 @Serializable
 data class FirecrawlSearchResultNewsItem(
-    val title: String,
-    val url: String,
-    val snippet: String,
-    val date: String,
+    val title: String? = null,
+    val url: String? = null,
+    val snippet: String? = null,
+    val date: String? = null,
 )
 
 @Serializable
@@ -246,6 +255,3 @@ data class FirecrawlSearchResultData(
     val web: List<FirecrawlSearchResultWebItem>? = emptyList(),
     val news: List<FirecrawlSearchResultNewsItem>? = emptyList(),
 )
-
-
-
