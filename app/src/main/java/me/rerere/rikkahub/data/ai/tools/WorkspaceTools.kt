@@ -70,6 +70,9 @@ suspend fun createWorkspaceTools(
             add(createShellOutputTool(background))
             add(createShellKillTool(background))
         }
+        if (workspace.capabilities().localFiles) {
+            add(createHostPathTool(workspaceId, layout, workspaceRepository))
+        }
     }
 }
 
@@ -394,6 +397,59 @@ private fun createShellKillTool(background: BackgroundShell) = Tool(
         val taskId = params.string("task_id") ?: params.string("taskId") ?: error("task_id is required")
         val task = background.manager.kill(background.conversationId, taskId)
         listOf(UIMessagePart.Text(task.toJson().toString()))
+    },
+)
+
+private fun createHostPathTool(
+    workspaceId: String,
+    layout: WorkspaceLayout,
+    workspaceRepository: WorkspaceRepository,
+) = Tool(
+    name = "workspace_host_path",
+    description = """
+        Resolve a path inside the bound local workspace Rootfs to its real absolute path on the host Android device
+        (outside PRoot, for example for copying files with shizuku_shell). Defaults to ${layout.workspaceDir}.
+        Works for both existing and not-yet-created paths.
+        App-private paths (/data/user/...) require root (uid=0) in shizuku_shell; when creating or copying files into
+        the workspace as root, match the directory's owner and permissions so workspace tools can read and edit them.
+    """.trimIndent().replace("\n", " "),
+    parameters = {
+        InputSchema.Obj(
+            properties = buildJsonObject {
+                put("path", buildJsonObject {
+                    put("type", "string")
+                    put(
+                        "description",
+                        "Optional absolute path inside Rootfs (for example ${layout.workspaceDir}/file.txt or /upload/data.bin). Defaults to ${layout.workspaceDir}.",
+                    )
+                })
+            },
+        )
+    },
+    execute = {
+        val rawPath = (it as? kotlinx.serialization.json.JsonObject)?.string("path")
+            ?.replace('\\', '/')
+            ?.trim()
+            ?.takeIf { p -> p.isNotEmpty() }
+        val path = if (rawPath == null) {
+            layout.workspaceDir
+        } else {
+            require(rawPath.startsWith("/")) { "path must be an absolute path inside Rootfs" }
+            require(!rawPath.contains('\u0000')) { "path contains invalid character" }
+            rawPath
+        }
+        val hostFile = workspaceRepository.resolveHostPath(workspaceId, path)
+            ?: error("Workspace does not reside on the local device")
+        listOf(
+            UIMessagePart.Text(
+                buildJsonObject {
+                    put("path", path)
+                    put("hostPath", hostFile.absolutePath)
+                    put("exists", hostFile.exists())
+                    put("isDirectory", hostFile.isDirectory)
+                }.toString()
+            )
+        )
     },
 )
 

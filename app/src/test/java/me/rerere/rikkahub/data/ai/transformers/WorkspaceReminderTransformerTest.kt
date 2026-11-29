@@ -1,7 +1,10 @@
 package me.rerere.rikkahub.data.ai.transformers
 
 import kotlinx.coroutines.test.runTest
+import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
+import me.rerere.workspace.WorkspaceShellStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,5 +77,37 @@ class WorkspaceReminderTransformerTest {
         now = 60_000
         val recovered = cache.get("w", "config") { RemoteEnvironment("/bin/sh", null) }
         assertEquals("/bin/sh", recovered.getOrThrow().shell)
+    }
+
+    @Test
+    fun `workspace prompt includes host path note only when provided`() {
+        val workspace = WorkspaceEntity(
+            id = "ws-1",
+            name = "My Workspace",
+            root = "ws-1",
+            shellStatus = WorkspaceShellStatus.READY.name,
+            createdAt = 0L,
+            updatedAt = 0L,
+        )
+
+        val withoutHostPath = buildWorkspacePrompt(
+            workspace = workspace,
+            shell = "/bin/bash",
+            distro = "Alpine Linux",
+            hostWorkspacePath = null,
+        )
+        assertTrue("`workspace_host_path`" in withoutHostPath)
+        assertFalse("Host Android path" in withoutHostPath)
+
+        val hostDir = "/data/user/0/me.rerere.rikkahub/files/workspaces/ws-1/files"
+        val withHostPath = buildWorkspacePrompt(
+            workspace = workspace,
+            shell = "/bin/bash",
+            distro = "Alpine Linux",
+            hostWorkspacePath = hostDir,
+        )
+        assertTrue(hostDir in withHostPath)
+        assertTrue("shizuku_shell" in withHostPath)
+        assertTrue("chown" in withHostPath)
     }
 }

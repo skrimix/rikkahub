@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.WorkspaceLayout
@@ -49,11 +50,17 @@ class WorkspaceReminderTransformer(
             }
             buildSshWorkspacePrompt(workspace, layout, environment.shell, environment.distro, ctx.workspaceCwd)
         } else {
+            val hostWorkspacePath = if (LocalToolOption.ShizukuShell in ctx.assistant.localTools) {
+                runCatching { workspaceRepository.resolveHostPath(workspaceId)?.absolutePath }.getOrNull()
+            } else {
+                null
+            }
             buildWorkspacePrompt(
                 workspace = workspace,
                 shell = workspaceRepository.shell(workspaceId),
                 distro = readDistroName(workspaceId),
                 cwd = ctx.workspaceCwd,
+                hostWorkspacePath = hostWorkspacePath,
             ) + buildAgentsPrompt(workspaceId, ctx.workspaceCwd)
         }
         return messages.withPrompt(prompt)
@@ -187,11 +194,12 @@ internal fun parseOsReleaseName(content: String): String? {
     return name.filterNot { it.isISOControl() }.trim().take(MAX_DISTRO_NAME_LENGTH).ifBlank { null }
 }
 
-private fun buildWorkspacePrompt(
+internal fun buildWorkspacePrompt(
     workspace: WorkspaceEntity,
     shell: String,
     distro: String?,
     cwd: String? = null,
+    hostWorkspacePath: String? = null,
 ): String = buildString {
     appendLine("<workspace>")
     appendLine(
@@ -217,6 +225,9 @@ private fun buildWorkspacePrompt(
     appendLine("  - `workspace_shell`: run shell commands (the files area is mounted at /workspace).")
     appendLine(
         "  - `workspace_shell_output` / `workspace_shell_kill`: read the output of, or stop, a command started with `run_in_background`."
+    )
+    appendLine(
+        "  - `workspace_host_path`: resolve a Rootfs path (defaults to `/workspace`) to its real path on the host Android device (outside PRoot)."
     )
     appendLine(
         "- Start long-running commands such as dev servers, watchers or long builds with `run_in_background` instead of appending `&`: processes left running with `&` are killed when the shell call returns. When a background command finishes you are notified with its exit code and the last lines of its output, so do not poll it; keep working on anything that does not depend on it, or end your reply if there is nothing else to do."
@@ -245,6 +256,11 @@ private fun buildWorkspacePrompt(
         // 建软链接失败后不回滚, 原文件名就消失了
         appendLine(
             "  These directories are on Android shared storage, which supports neither symbolic nor hard links. Never run `ln` there: a failed hard link renames the original file to a hidden `.l2s.*` file. Tools that create links (such as git, which hard-links object files, or package managers) can break there, so run them in `/workspace` and copy the results back."
+        )
+    }
+    if (hostWorkspacePath != null) {
+        appendLine(
+            "- Host Android path (outside PRoot, for `shizuku_shell`): `/workspace` maps to `$hostWorkspacePath` (use `workspace_host_path` for other Rootfs or mounted paths). Workspace tools only accept Rootfs paths like `/workspace/...`, never this host path. App-private `/data/user/...` paths require root (`uid=0`) in `shizuku_shell` (ADB shell `uid=2000` cannot traverse `/data/user/...`; use a mounted shared-storage directory instead). When creating or copying files into `$hostWorkspacePath` as root, match ownership (`chown \$(stat -c '%u:%g' '$hostWorkspacePath') <file>`) and avoid `cp -a`/`mv` preserving foreign SELinux labels so the workspace can read and edit them."
         )
     }
     if (!cwd.isNullOrBlank()) {

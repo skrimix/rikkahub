@@ -548,16 +548,21 @@ internal fun analyzeCodeModeApproval(
         return CodeModeApprovalPlan(requiresUpfrontApproval = false)
     }
 
-    // Count occurrences of string literals vs inline `workspace_read_file({ path: "..." })` calls
-    // so reading `/proc/...`, `/etc/...`, or `/tool_outputs/...` does not falsely flag writes.
+    // Count occurrences of string literals vs inline read-only workspace path calls
+    // so reading/resolving `/proc/...`, `/etc/...`, or `/tool_outputs/...` does not falsely flag writes.
     val totalStrCounts = scanned.tokens.filterIsInstance<JsLexToken.Str>()
         .groupingBy { it.text }
         .eachCount()
-    val readInlineCounts = scanToolPathCallSites(
+    val readInlinePaths = scanToolPathCallSites(
         tokens = scanned.tokens,
         toolName = "workspace_read_file",
         jsId = "workspace_read_file",
-    ).inlineLiteralPaths.groupingBy { it }.eachCount()
+    ).inlineLiteralPaths + scanToolPathCallSites(
+        tokens = scanned.tokens,
+        toolName = "workspace_host_path",
+        jsId = "workspace_host_path",
+    ).inlineLiteralPaths
+    val readInlineCounts = readInlinePaths.groupingBy { it }.eachCount()
 
     val unconditionallyApproved = linkedSetOf<String>()
     val approvedWritePathsByTool = linkedMapOf<String, Set<String>>()

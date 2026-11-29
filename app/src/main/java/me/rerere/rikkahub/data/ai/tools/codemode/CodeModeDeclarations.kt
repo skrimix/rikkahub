@@ -85,6 +85,7 @@ private val BUILTIN_TOOL_RETURN_TYPES: Map<String, String> = mapOf(
     "workspace_shell_output" to
         "{ taskId: string; status: string; exitCode?: number; logPath: string; output: string; skippedBytes?: number; note?: string }",
     "workspace_shell_kill" to "{ taskId: string; status: string; exitCode?: number; logPath: string }",
+    "workspace_host_path" to "{ path: string; hostPath: string; exists: boolean; isDirectory: boolean }",
     // Shizuku
     "shizuku_status" to
         "{ available: boolean; supported: boolean; permissionGranted: boolean; permissionDeniedPermanently: boolean; uid: number | null; privilege: string | null; message: string }",

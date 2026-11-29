@@ -331,6 +331,18 @@ class WorkspaceRepository(
             ?.takeIf { it.isFile }
     }
 
+    /**
+     * 按环境内绝对路径解析宿主机上的目标路径 (可尚不存在, 供向宿主机拷贝文件等场景使用);
+     * 没有本地落点的工作区 (如远程 SSH) 返回 null。
+     */
+    suspend fun resolveHostPath(
+        id: String,
+        path: String = WorkspaceManager.ROOTFS_WORKSPACE_DIR,
+    ): File? = withContext(Dispatchers.IO) {
+        val workspace = dao.getById(id) ?: return@withContext null
+        backendOf(workspace).localAbsoluteFile(path)
+    }
+
     /** 执行命令实际使用的 shell 路径 */
     suspend fun shell(id: String): String = readFromBackend(id) { it.shell() }
 
