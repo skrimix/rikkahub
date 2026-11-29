@@ -15,12 +15,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.request.crossfade
 import coil3.svg.css
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.hooks.rememberAvatarShape
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.utils.computeAIIconByName
 import me.rerere.rikkahub.utils.toCssHex
+import me.rerere.ui.components.LocalExportContext
 
 @Composable
 private fun AIIcon(
@@ -32,9 +35,12 @@ private fun AIIcon(
 ) {
     val contentColor = LocalContentColor.current
     val context = LocalContext.current
-    val model = remember(path, contentColor, context) {
+    val export = LocalExportContext.current
+    val model = remember(path, contentColor, context, export) {
         ImageRequest.Builder(context)
             .data("file:///android_asset/icons/$path")
+            .allowHardware(!export)
+            .crossfade(!export)
             .css(
                 """
                 svg {

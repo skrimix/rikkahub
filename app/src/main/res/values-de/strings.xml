@@ -1936,4 +1936,6 @@
   <string name="chat_message_tool_codemode">Code-Modus</string>
   <string name="chat_message_tool_codemode_calls">Code-Modus (%1$d Aufrufe)</string>
   <string name="chat_message_tool_codemode_nested_calls">Tool-Aufrufe</string>
+  <string name="chat_page_export_pdf">PDF</string>
+  <string name="chat_page_export_pdf_desc">Unterhaltung als PDF-Datei exportieren</string>
 </resources>

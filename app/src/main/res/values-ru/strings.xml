@@ -1938,4 +1938,6 @@
   <string name="chat_message_tool_codemode">Режим кода</string>
   <string name="chat_message_tool_codemode_calls">Режим кода (вызовов: %1$d)</string>
   <string name="chat_message_tool_codemode_nested_calls">Вызовы инструментов</string>
+  <string name="chat_page_export_pdf">PDF</string>
+  <string name="chat_page_export_pdf_desc">Экспортировать переписку как файл PDF</string>
 </resources>

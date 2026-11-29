@@ -1938,4 +1938,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="chat_message_tool_codemode">코드 모드</string>
   <string name="chat_message_tool_codemode_calls">코드 모드 (%1$d회 호출)</string>
   <string name="chat_message_tool_codemode_nested_calls">도구 호출</string>
+  <string name="chat_page_export_pdf">PDF</string>
+  <string name="chat_page_export_pdf_desc">대화를 PDF 파일로 내보내기</string>
 </resources>

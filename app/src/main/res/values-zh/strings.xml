@@ -1940,4 +1940,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_message_tool_codemode">代码模式</string>
   <string name="chat_message_tool_codemode_calls">代码模式（%1$d 次调用）</string>
   <string name="chat_message_tool_codemode_nested_calls">工具调用</string>
+  <string name="chat_page_export_pdf">PDF</string>
+  <string name="chat_page_export_pdf_desc">将对话导出为PDF文件</string>
 </resources>

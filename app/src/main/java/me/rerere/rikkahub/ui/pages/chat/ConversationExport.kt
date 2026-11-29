@@ -32,6 +32,9 @@ import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.Image02
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Wrench01
+import me.rerere.hugeicons.stroke.Moon02
+import me.rerere.hugeicons.stroke.Pdf02
+import me.rerere.hugeicons.stroke.Sun01
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +115,9 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.ui.toast.rememberToasterState
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
+import androidx.compose.ui.graphics.toArgb
+import me.rerere.rikkahub.ui.theme.ColorMode
+import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.utils.getActivity
 import me.rerere.rikkahub.utils.JsonInstantPretty
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
@@ -119,11 +125,16 @@ import me.rerere.rikkahub.utils.toLocalString
 import me.rerere.ui.charts.ChartCard
 import me.rerere.ui.charts.ChartSpec
 import me.rerere.ui.components.BitmapComposer
+import me.rerere.ui.components.PdfComposer
+import me.rerere.ui.components.PdfPageSliceCollector
+import me.rerere.ui.components.pdfKeepWithNext
 import java.io.FileOutputStream
 import java.time.LocalDateTime
 import kotlinx.datetime.toJavaLocalDateTime
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
+
+private const val PDF_MESSAGES_PER_CHUNK = 35
 
 private enum class ChatExportFormat(
     val extension: String,
@@ -131,6 +142,16 @@ private enum class ChatExportFormat(
 ) {
     Markdown("md", "text/markdown"),
     Image("png", "image/png"),
+    Pdf("pdf", "application/pdf"),
+    ;
+
+    val isVisual: Boolean
+        get() = this == Image || this == Pdf
+}
+
+enum class ExportTheme(val colorMode: ColorMode) {
+    Light(ColorMode.LIGHT),
+    Dark(ColorMode.DARK),
 }
 
 private enum class ChatExportAction { Save, Share }
@@ -151,8 +172,12 @@ fun ChatExportSheet(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val settings = LocalSettings.current
+    val appDarkMode = LocalDarkMode.current
     var exportOptions by remember { mutableStateOf(ExportOptions()) }
     var format by rememberSaveable { mutableStateOf(ChatExportFormat.Markdown) }
+    var imageTheme by rememberSaveable { mutableStateOf<ExportTheme?>(null) }
+    var pdfTheme by rememberSaveable { mutableStateOf(ExportTheme.Light) }
+    val effectiveImageTheme = imageTheme ?: if (appDarkMode) ExportTheme.Dark else ExportTheme.Light
     var exporting by remember { mutableStateOf<ChatExportAction?>(null) }
     // 另存为面板打开期间界面可能重建（比如旋转屏幕），待写入的临时文件路径要存下来
     var pendingSavePath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -187,13 +212,20 @@ fun ChatExportSheet(
     val saveImageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(ChatExportFormat.Image.mimeType)
     ) { onSaveDocumentResult(it) }
+    val savePdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(ChatExportFormat.Pdf.mimeType)
+    ) { onSaveDocumentResult(it) }
 
     fun export(action: ChatExportAction) {
         if (exporting != null) return
         // 面板关掉后多选会被清空，这里先把要导出的内容取出来
         val messages = selectedMessages
-        val options = exportOptions
         val exportFormat = format
+        val selectedTheme = when (exportFormat) {
+            ChatExportFormat.Pdf -> pdfTheme
+            else -> effectiveImageTheme
+        }
+        val options = exportOptions.copy(colorMode = selectedTheme.colorMode)
         exporting = action
         scope.launch {
             runCatching {
@@ -202,6 +234,14 @@ fun ChatExportSheet(
                     ChatExportFormat.Image -> writeImageExport(
                         context = context,
                         scope = scope,
+                        density = density,
+                        conversation = conversation,
+                        messages = messages,
+                        settings = settings,
+                        options = options,
+                    )
+                    ChatExportFormat.Pdf -> writePdfExport(
+                        context = context,
                         density = density,
                         conversation = conversation,
                         messages = messages,
@@ -217,6 +257,7 @@ fun ChatExportSheet(
                         when (exportFormat) {
                             ChatExportFormat.Markdown -> saveMarkdownLauncher.launch(file.name)
                             ChatExportFormat.Image -> saveImageLauncher.launch(file.name)
+                            ChatExportFormat.Pdf -> savePdfLauncher.launch(file.name)
                         }
                     }
 
@@ -262,11 +303,13 @@ fun ChatExportSheet(
                             text = when (option) {
                                 ChatExportFormat.Markdown -> stringResource(R.string.chat_page_export_markdown)
                                 ChatExportFormat.Image -> stringResource(R.string.media_kind_image)
+                                ChatExportFormat.Pdf -> stringResource(R.string.chat_page_export_pdf)
                             },
                             selected = selected,
                             icon = when (option) {
                                 ChatExportFormat.Markdown -> HugeIcons.File02
                                 ChatExportFormat.Image -> HugeIcons.Image02
+                                ChatExportFormat.Pdf -> HugeIcons.Pdf02
                             },
                         )
                     }
@@ -274,6 +317,7 @@ fun ChatExportSheet(
                         text = when (format) {
                             ChatExportFormat.Markdown -> stringResource(R.string.chat_page_export_markdown_desc)
                             ChatExportFormat.Image -> stringResource(R.string.chat_page_export_image_desc)
+                            ChatExportFormat.Pdf -> stringResource(R.string.chat_page_export_pdf_desc)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -282,13 +326,43 @@ fun ChatExportSheet(
                 }
 
                 CardGroup {
+                    if (format.isVisual) {
+                        val selectedTheme = if (format == ChatExportFormat.Pdf) pdfTheme else effectiveImageTheme
+                        formItem(
+                            headlineContent = { Text(stringResource(R.string.setting_page_theme_setting)) },
+                        ) {
+                            ConnectedChoiceButtons(
+                                options = ExportTheme.entries,
+                                selected = selectedTheme,
+                                onSelect = { theme ->
+                                    if (format == ChatExportFormat.Pdf) {
+                                        pdfTheme = theme
+                                    } else {
+                                        imageTheme = theme
+                                    }
+                                },
+                            ) { theme, selected ->
+                                ConnectedChoiceLabel(
+                                    text = when (theme) {
+                                        ExportTheme.Light -> stringResource(R.string.setting_page_color_mode_light)
+                                        ExportTheme.Dark -> stringResource(R.string.setting_page_color_mode_dark)
+                                    },
+                                    selected = selected,
+                                    icon = when (theme) {
+                                        ExportTheme.Light -> HugeIcons.Sun01
+                                        ExportTheme.Dark -> HugeIcons.Moon02
+                                    },
+                                )
+                            }
+                        }
+                    }
                     switchItem(
                         checked = exportOptions.includeReasoning,
                         onCheckedChange = { exportOptions = exportOptions.copy(includeReasoning = it) },
                     ) {
                         Text(stringResource(R.string.chat_page_export_include_reasoning))
                     }
-                    if (format == ChatExportFormat.Image) {
+                    if (format.isVisual) {
                         switchItem(
                             checked = exportOptions.expandReasoning,
                             enabled = exportOptions.includeReasoning,
@@ -540,81 +614,214 @@ private suspend fun writeImageExport(
     }
 }
 
+private suspend fun writePdfExport(
+    context: Context,
+    density: Density,
+    conversation: Conversation,
+    messages: List<UIMessage>,
+    settings: Settings,
+    options: ExportOptions = ExportOptions(),
+): File {
+    val activity = context.getActivity() ?: error("Failed to get activity")
+    val composer = PdfComposer()
+    val exportedAt = LocalDateTime.now()
+    val file = withContext(Dispatchers.IO) {
+        context.appTempFolder.resolve(exportFileName(ChatExportFormat.Pdf))
+    }
+
+    val indexedMessages = messages.mapIndexed { index, message -> index to message }
+    val messageChunks = if (indexedMessages.isEmpty()) {
+        listOf(emptyList())
+    } else {
+        indexedMessages.chunked(PDF_MESSAGES_PER_CHUNK)
+    }
+
+    try {
+        FileOutputStream(file).use { fos ->
+            composer.composablesToPdf(
+                activity = activity,
+                outputStream = fos,
+                width = 540.dp,
+                verticalMargin = 20.dp,
+                chunkGap = 16.dp,
+                fontScale = density.fontScale,
+                chunks = messageChunks.mapIndexed { chunkIndex, chunk ->
+                    val isFirst = chunkIndex == 0
+                    val isLast = chunkIndex == messageChunks.lastIndex
+                    val content: @Composable (PdfPageSliceCollector) -> Unit = { collector ->
+                        CompositionLocalProvider(LocalSettings provides settings) {
+                            ExportedChatPdfChunk(
+                                conversation = conversation,
+                                indexedMessages = chunk,
+                                allMessages = messages,
+                                options = options,
+                                exportedAt = exportedAt,
+                                showHeader = isFirst,
+                                showWatermark = isLast,
+                                pdfCollector = collector,
+                            )
+                        }
+                    }
+                    content
+                },
+            )
+        }
+        return file
+    } catch (t: Throwable) {
+        file.delete()
+        throw t
+    }
+}
+
 data class ExportOptions(
     val includeReasoning: Boolean = true,
     val expandReasoning: Boolean = false,
+    val colorMode: ColorMode = ColorMode.LIGHT,
 )
 
 @Composable
 private fun ExportedChatImage(
     conversation: Conversation,
     messages: List<UIMessage>,
-    options: ExportOptions = ExportOptions()
+    options: ExportOptions = ExportOptions(),
+) {
+    val exportedAt = remember { LocalDateTime.now() }
+    ExportedChatScaffold(
+        colorMode = options.colorMode,
+        modifier = Modifier.padding(16.dp),
+    ) {
+        ExportedChatHeader(
+            conversation = conversation,
+            exportedAt = exportedAt,
+        )
+
+        messages.forEachIndexed { index, message ->
+            ExportedChatMessage(
+                message = message,
+                options = options,
+                prevMessage = messages.getOrNull(index - 1),
+            )
+        }
+
+        ExportedChatWatermark()
+    }
+}
+
+@Composable
+private fun ExportedChatPdfChunk(
+    conversation: Conversation,
+    indexedMessages: List<Pair<Int, UIMessage>>,
+    allMessages: List<UIMessage>,
+    options: ExportOptions,
+    exportedAt: LocalDateTime,
+    showHeader: Boolean,
+    showWatermark: Boolean,
+    pdfCollector: PdfPageSliceCollector,
+) {
+    ExportedChatScaffold(
+        colorMode = options.colorMode,
+        modifier = Modifier.padding(horizontal = 16.dp),
+        onSurfaceColor = { pdfCollector.setSurfaceColor(it) },
+    ) {
+        if (showHeader) {
+            ExportedChatHeader(
+                conversation = conversation,
+                exportedAt = exportedAt,
+                modifier = Modifier.pdfKeepWithNext(pdfCollector, key = "header", keepWithNext = 56.dp),
+            )
+        }
+
+        indexedMessages.forEach { (globalIndex, message) ->
+            ExportedChatMessage(
+                message = message,
+                options = options,
+                prevMessage = allMessages.getOrNull(globalIndex - 1),
+                pdfCollector = pdfCollector,
+                messageKey = globalIndex,
+            )
+        }
+
+        if (showWatermark) {
+            ExportedChatWatermark()
+        }
+    }
+}
+
+@Composable
+private fun ExportedChatScaffold(
+    colorMode: ColorMode,
+    modifier: Modifier = Modifier,
+    onSurfaceColor: ((Int) -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
     val navBackStack = remember { mutableStateListOf<NavKey>() }
     val navigator = Navigator(navBackStack)
     val toasterState = rememberToasterState()
-    RikkahubTheme {
+    RikkahubTheme(colorMode = colorMode) {
+        val surfaceColor = MaterialTheme.colorScheme.surface
+        onSurfaceColor?.invoke(surfaceColor.toArgb())
         CompositionLocalProvider(
             LocalNavController provides navigator,
-            LocalToaster provides toasterState
+            LocalToaster provides toasterState,
         ) {
             Surface(
-                modifier = Modifier.width(540.dp) // like 1080p but with density independence
+                modifier = Modifier.width(540.dp), // like 1080p but with density independence
+                color = surfaceColor,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .background(surfaceColor)
+                        .then(modifier),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Text(
-                                text = conversation.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                            )
-                            Text(
-                                text = "${LocalDateTime.now().toLocalString()}  rikka-ai.com",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        // Use painterResource for the logo
-                        val painter = painterResource(id = R.mipmap.ic_launcher_foreground)
-                        Image(
-                            painter = painter,
-                            contentDescription = "Logo",
-                            modifier = Modifier.size(60.dp)
-                        )
-                    }
-
-                    // Messages
-                    messages.forEachIndexed { index, message ->
-                        ExportedChatMessage(
-                            message = message,
-                            options = options,
-                            prevMessage = messages.getOrNull(index - 1)
-                        )
-                    }
-
-                    // Watermark
-                    Column {
-                        Text(
-                            text = stringResource(R.string.export_image_warning),
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                        )
-                    }
+                    content()
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ExportedChatHeader(
+    conversation: Conversation,
+    exportedAt: LocalDateTime,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            Text(
+                text = conversation.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            )
+            Text(
+                text = "${exportedAt.toLocalString()}  rikka-ai.com",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val painter = painterResource(id = R.mipmap.ic_launcher_foreground)
+        Image(
+            painter = painter,
+            contentDescription = "Logo",
+            modifier = Modifier.size(60.dp),
+        )
+    }
+}
+
+@Composable
+private fun ExportedChatWatermark() {
+    Column {
+        Text(
+            text = stringResource(R.string.export_image_warning),
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        )
     }
 }
 
@@ -623,7 +830,9 @@ private fun ExportedChatImage(
 private fun ExportedChatMessage(
     message: UIMessage,
     prevMessage: UIMessage? = null,
-    options: ExportOptions = ExportOptions()
+    options: ExportOptions = ExportOptions(),
+    pdfCollector: PdfPageSliceCollector? = null,
+    messageKey: Any = message.id,
 ) {
     // 通知是发给模型的运行时事件，不导出
     val parts = remember(message.parts, options.includeReasoning) {
@@ -758,7 +967,9 @@ private fun ExportedChatMessage(
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .pdfKeepWithNext(pdfCollector, key = "model_$messageKey", keepWithNext = 48.dp)
         ) {
             AutoAIIcon(
                 name = iconLabel,

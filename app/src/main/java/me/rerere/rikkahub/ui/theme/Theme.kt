@@ -24,6 +24,7 @@ import me.rerere.rikkahub.ui.hooks.rememberAmoledDarkMode
 import me.rerere.rikkahub.ui.hooks.rememberCurrentColorMode
 import me.rerere.rikkahub.ui.hooks.rememberUserSettingsState
 import me.rerere.rikkahub.utils.getActivity
+import me.rerere.ui.components.LocalExportContext
 
 private val ExtendLightColors = lightExtendColors()
 private val ExtendDarkColors = darkExtendColors()
@@ -81,7 +82,8 @@ fun RikkahubTheme(
     val view = LocalView.current
     val activity = view.context.getActivity()
     // 浮窗可能使用 Application Context，没有可更新系统栏的 Activity。
-    if (!view.isInEditMode && activity != null) {
+    val exportContext = LocalExportContext.current
+    if (!view.isInEditMode && !exportContext && activity != null) {
         DisposableEffect(view, activity, darkTheme) {
             val window = activity.window
             val controller = WindowCompat.getInsetsController(window, view)

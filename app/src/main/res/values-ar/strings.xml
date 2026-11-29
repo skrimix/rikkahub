@@ -1936,4 +1936,6 @@
   <string name="chat_message_tool_codemode">وضع الكود</string>
   <string name="chat_message_tool_codemode_calls">وضع الكود (%1$d استدعاءات)</string>
   <string name="chat_message_tool_codemode_nested_calls">استدعاءات الأدوات</string>
+  <string name="chat_page_export_pdf">PDF</string>
+  <string name="chat_page_export_pdf_desc">تصدير المحادثة كملف PDF</string>
 </resources>

@@ -1938,4 +1938,6 @@
   <string name="chat_message_tool_codemode">Code Mode</string>
   <string name="chat_message_tool_codemode_calls">Code Mode (%1$d calls)</string>
   <string name="chat_message_tool_codemode_nested_calls">Tool Calls</string>
+  <string name="chat_page_export_pdf">PDF</string>
+  <string name="chat_page_export_pdf_desc">Export conversation as a PDF file</string>
 </resources>

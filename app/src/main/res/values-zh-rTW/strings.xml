@@ -1936,4 +1936,6 @@
   <string name="chat_message_tool_codemode">程式碼模式</string>
   <string name="chat_message_tool_codemode_calls">程式碼模式（%1$d 次調用）</string>
   <string name="chat_message_tool_codemode_nested_calls">工具調用</string>
+  <string name="chat_page_export_pdf">PDF</string>
+  <string name="chat_page_export_pdf_desc">將對話匯出為PDF檔案</string>
 </resources>
