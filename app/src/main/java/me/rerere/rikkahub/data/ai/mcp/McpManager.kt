@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import me.rerere.ai.ui.ToolErrorMetadata
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.toMetadata
 import me.rerere.oauth.CustomTabsOAuthAuthorizationLauncher
 import me.rerere.oauth.OAuthHttpClient
 import me.rerere.oauth.OAuthLoopbackCallbackServer
@@ -120,13 +122,27 @@ class McpManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: McpClientUnavailableException) {
-            return listOf(UIMessagePart.Text("Failed to execute MCP tool: ${e.message ?: e.javaClass.name}"))
+            return listOf(
+                UIMessagePart.Text(
+                    text = "Failed to execute MCP tool: ${e.message ?: e.javaClass.name}",
+                    metadata = ToolErrorMetadata(isError = true).toMetadata(),
+                )
+            )
+        }
+        val errorMeta = if (result.isError == true) ToolErrorMetadata(isError = true).toMetadata() else null
+        if (result.content.isEmpty() && errorMeta != null) {
+            return listOf(
+                UIMessagePart.Text(
+                    text = "MCP tool '$toolName' returned an error",
+                    metadata = errorMeta,
+                )
+            )
         }
         return result.content.map { content ->
             when (content) {
-                is TextContent -> UIMessagePart.Text(content.text)
+                is TextContent -> UIMessagePart.Text(content.text, metadata = errorMeta)
                 is ImageContent -> convertImageContentToFilePart(content)
-                else -> UIMessagePart.Text(JsonInstant.encodeToString(content))
+                else -> UIMessagePart.Text(JsonInstant.encodeToString(content), metadata = errorMeta)
             }
         }
     }

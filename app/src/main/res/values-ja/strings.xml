@@ -1933,4 +1933,9 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="quick_start_page_deepseek_import_desc">前の手順の ZIP を選択します。各チャットでは、現在表示されているブランチが、推論と添付ファイルを含めて現在のアシスタント \"%1$s\" にインポートされます。すでにインポート済みのチャットはスキップされるため、再度インポートしても安全です。</string>
   <string name="quick_start_page_deepseek_importing">インポート中…</string>
   <string name="quick_start_page_deepseek_import_another">別の ZIP をインポート</string>
+  <string name="assistant_page_local_tools_code_mode_title">コードモード</string>
+  <string name="assistant_page_local_tools_code_mode_desc">非同期 JavaScript でワークスペース、Shizuku、グラフ、その他のツールを直接連携させます</string>
+  <string name="chat_message_tool_codemode">コードモード</string>
+  <string name="chat_message_tool_codemode_calls">コードモード（%1$d 回の呼び出し）</string>
+  <string name="chat_message_tool_codemode_nested_calls">ツール呼び出し</string>
 </resources>

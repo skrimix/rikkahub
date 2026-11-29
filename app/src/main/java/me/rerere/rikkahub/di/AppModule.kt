@@ -115,6 +115,7 @@ val appModule = module {
             skillManager = get(),
             workspaceRepository = get(),
             backgroundShellManager = get(),
+            filesManager = get(),
         )
     }
 

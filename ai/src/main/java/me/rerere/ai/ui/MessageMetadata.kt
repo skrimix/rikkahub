@@ -132,6 +132,38 @@ data class DiffMetadata(
 ) : PartMetadata
 
 /**
+ * 工具返回错误时的元数据标记(如 MCP `CallToolResult.isError = true`),
+ * 供内部调用方(如 codemode)区分正常文本返回与工具错误, 不会发送给 API
+ */
+@Serializable
+data class ToolErrorMetadata(
+    @SerialName("tool_is_error")
+    val isError: Boolean? = null,
+) : PartMetadata
+
+@Serializable
+data class CodeModeCallRecord(
+    val name: String? = null,
+    @SerialName("args_preview")
+    val argsPreview: String? = null,
+    val status: String? = null,
+    @SerialName("duration_ms")
+    val durationMs: Long? = null,
+    val error: String? = null,
+)
+
+/**
+ * codemode 工具输出部件的元数据, 携带嵌套工具调用记录与脚本内生成的图表供 UI 展示, 不会发送给 API
+ */
+@Serializable
+data class CodeModeMetadata(
+    @SerialName("codemode_calls")
+    val calls: List<CodeModeCallRecord>? = null,
+    @SerialName("codemode_charts")
+    val charts: List<JsonObject>? = null,
+) : PartMetadata
+
+/**
  * 将 metadata 解析为类型化的 [PartMetadata], 解析失败或 metadata 为 null 时返回 null
  *
  * 由于 json 配置了 ignoreUnknownKeys, 不同 provider 的 metadata 互不干扰

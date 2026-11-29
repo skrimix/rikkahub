@@ -1933,4 +1933,9 @@
   <string name="quick_start_page_deepseek_import_desc">Выберите ZIP-файл из предыдущего шага. Для каждого чата в текущего ассистента \"%1$s\" импортируется отображаемая сейчас ветка, включая рассуждения и вложения. Уже импортированные чаты пропускаются, поэтому повторный импорт безопасен.</string>
   <string name="quick_start_page_deepseek_importing">Импорт…</string>
   <string name="quick_start_page_deepseek_import_another">Импортировать другой ZIP</string>
+  <string name="assistant_page_local_tools_code_mode_title">Режим кода</string>
+  <string name="assistant_page_local_tools_code_mode_desc">Координируйте рабочее пространство, Shizuku, графики и другие инструменты напрямую через асинхронный JavaScript</string>
+  <string name="chat_message_tool_codemode">Режим кода</string>
+  <string name="chat_message_tool_codemode_calls">Режим кода (вызовов: %1$d)</string>
+  <string name="chat_message_tool_codemode_nested_calls">Вызовы инструментов</string>
 </resources>

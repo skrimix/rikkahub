@@ -60,6 +60,9 @@ interface ToolUIRenderer {
     /** 渲染器对应的工具名 */
     val toolName: String
 
+    /** 输出文本是否应为 JSON; 为 true 且输出无法解析为 JSON (如超长截断预览) 时详情退回 DefaultToolPreview */
+    val expectsJsonOutput: Boolean get() = true
+
     /** 折叠步骤的图标 */
     fun icon(context: ToolUIContext): ImageVector = HugeIcons.Tools
 
@@ -111,6 +114,7 @@ object ToolUIRegistry {
         ShellToolUI,
         ShizukuShellToolUI,
         PhoneUseToolUI,
+        CodeModeToolUI,
     ).plus(MemoryFileToolUI.all).associateBy { it.toolName }
 
     /** 查找工具对应的渲染器, 未注册时返回默认渲染器 */

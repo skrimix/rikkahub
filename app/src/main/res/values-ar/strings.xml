@@ -1931,4 +1931,9 @@
   <string name="quick_start_card_desc">يحتاج RikkaHub إلى مزوّد نماذج للدردشة. اتبع البدء السريع لإعداد مزوّد ونموذج افتراضي، أو انقل سجل محادثاتك من DeepSeek.</string>
   <string name="setting_page_quick_start">البدء السريع</string>
   <string name="setting_page_quick_start_desc">أعدّ المزوّدين والنماذج خطوة بخطوة، أو قم بالترحيل من DeepSeek</string>
+  <string name="assistant_page_local_tools_code_mode_title">وضع الكود</string>
+  <string name="assistant_page_local_tools_code_mode_desc">تنسيق مساحة العمل وShizuku والمخططات والأدوات الأخرى مباشرةً عبر JavaScript غير المتزامن</string>
+  <string name="chat_message_tool_codemode">وضع الكود</string>
+  <string name="chat_message_tool_codemode_calls">وضع الكود (%1$d استدعاءات)</string>
+  <string name="chat_message_tool_codemode_nested_calls">استدعاءات الأدوات</string>
 </resources>

@@ -14,6 +14,10 @@ sealed class LocalToolOption {
     data object JavascriptEngine : LocalToolOption()
 
     @Serializable
+    @SerialName("code_mode")
+    data object CodeMode : LocalToolOption()
+
+    @Serializable
     @SerialName("time_info")
     data object TimeInfo : LocalToolOption()
 

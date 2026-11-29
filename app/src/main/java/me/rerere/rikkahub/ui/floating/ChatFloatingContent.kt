@@ -75,6 +75,8 @@ import me.rerere.hugeicons.stroke.Stop
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Wrench01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.tools.codemode.CODEMODE_TOOL_NAME
+import me.rerere.rikkahub.ui.components.message.tools.getStringContent
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.phoneUseActionOf
@@ -370,8 +372,16 @@ private fun PendingToolCard(
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             if (!isAskUser && tool.input.isNotBlank()) {
+                val inputPreview = remember(tool.toolName, tool.input) {
+                    val args = tool.inputAsJson()
+                    when (tool.toolName) {
+                        CODEMODE_TOOL_NAME -> args.getStringContent("code")?.trim()
+                        "workspace_shell", "shizuku_shell" -> args.getStringContent("command")?.trim()
+                        else -> null
+                    } ?: tool.input
+                }
                 Text(
-                    text = tool.input.take(300),
+                    text = inputPreview.take(300),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),

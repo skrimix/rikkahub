@@ -34,6 +34,7 @@ import me.rerere.hugeicons.stroke.Calendar03
 import me.rerere.hugeicons.stroke.ChartLineData01
 import me.rerere.hugeicons.stroke.ClipboardPaste
 import me.rerere.hugeicons.stroke.Clock01
+import me.rerere.hugeicons.stroke.Codesandbox
 import me.rerere.hugeicons.stroke.JavaScript
 import me.rerere.hugeicons.stroke.MessageQuestion
 import me.rerere.hugeicons.stroke.SmartPhone01
@@ -231,6 +232,12 @@ private fun AssistantLocalToolContent(
     ) {
         ShizukuToolSettings(assistant, onUpdate)
         CardGroup {
+            toolItem(
+                option = LocalToolOption.CodeMode,
+                icon = HugeIcons.Codesandbox,
+                title = R.string.assistant_page_local_tools_code_mode_title,
+                description = R.string.assistant_page_local_tools_code_mode_desc,
+            )
             toolItem(
                 option = LocalToolOption.JavascriptEngine,
                 icon = HugeIcons.JavaScript,

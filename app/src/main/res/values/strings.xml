@@ -1933,4 +1933,9 @@
   <string name="quick_start_card_desc">RikkaHub needs a model provider to chat. Follow the quick start to set up a provider and default model, or migrate your chat history from DeepSeek.</string>
   <string name="setting_page_quick_start">Quick Start</string>
   <string name="setting_page_quick_start_desc">Set up providers and models step by step, or migrate from DeepSeek</string>
+  <string name="assistant_page_local_tools_code_mode_title">Code Mode</string>
+  <string name="assistant_page_local_tools_code_mode_desc">Orchestrate workspace, Shizuku, charts, and other tools directly via async JavaScript</string>
+  <string name="chat_message_tool_codemode">Code Mode</string>
+  <string name="chat_message_tool_codemode_calls">Code Mode (%1$d calls)</string>
+  <string name="chat_message_tool_codemode_nested_calls">Tool Calls</string>
 </resources>

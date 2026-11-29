@@ -689,7 +689,7 @@ private fun ExportedChatMessage(
                     }
 
                     is MessagePartBlock.ChartBlock -> {
-                        val spec = remember(block.tool.input) { ChartSpec.fromJson(block.tool.inputAsJson()) }
+                        val spec = remember(block.specJson) { ChartSpec.fromJson(block.specJson) }
                         spec?.let { ChartCard(spec = it) }
                     }
 

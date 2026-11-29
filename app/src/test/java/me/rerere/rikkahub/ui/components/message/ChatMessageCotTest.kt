@@ -28,7 +28,7 @@ class ChatMessageCotTest {
         assertEquals(
             listOf(
                 MessagePartBlock.ThinkingBlock(listOf(ThinkingStep.CommentaryStep(commentary))),
-                MessagePartBlock.ChartBlock(chart, 1),
+                MessagePartBlock.ChartBlock(chart.inputAsJson(), "1"),
                 MessagePartBlock.ThinkingBlock(listOf(
                     ThinkingStep.ToolStep(pendingChart),
                     ThinkingStep.ToolStep(failedChart),

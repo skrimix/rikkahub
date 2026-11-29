@@ -73,13 +73,21 @@ suspend fun createWorkspaceTools(
     }
 }
 
-private val IMAGE_EXTENSIONS = setOf(
-    "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "heif", "avif", "ico",
+private val RASTER_IMAGE_MIME_BY_EXT = mapOf(
+    "png" to "image/png",
+    "jpg" to "image/jpeg",
+    "jpeg" to "image/jpeg",
+    "gif" to "image/gif",
+    "webp" to "image/webp",
+    "bmp" to "image/bmp",
+    "heic" to "image/heic",
+    "heif" to "image/heif",
+    "avif" to "image/avif",
+    "ico" to "image/x-icon",
 )
 
-private fun String.isImagePath(): Boolean =
-    substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS
-
+private fun String.rasterImageMimeType(): String? =
+    RASTER_IMAGE_MIME_BY_EXT[substringAfterLast('.', "").lowercase()]
 private fun createReadFileTool(
     workspaceId: String,
     layout: WorkspaceLayout,
@@ -90,7 +98,7 @@ private fun createReadFileTool(
     description = """
         Read a file using the assistant's bound workspace Rootfs. Paths must be absolute inside Rootfs.
         Use ${layout.workspaceDir} for the workspace files area.
-        Supports UTF-8 text files and image files (png, jpg, jpeg, gif, webp, bmp, svg, heic, heif, avif, ico).
+        Supports UTF-8 text files (including svg) and raster image files (png, jpg, jpeg, gif, webp, bmp, heic, heif, avif, ico).
     """.trimIndent().replace("\n", " "),
     parameters = {
         InputSchema.Obj(
@@ -103,8 +111,9 @@ private fun createReadFileTool(
     needsApproval = { needsApproval("workspace_read_file") },
     execute = {
         val path = it.jsonObject.absolutePath("path")
-        if (path.isImagePath()) {
-            workspaceRepository.readImageInRootfs(workspaceId, path)
+        val imageMime = path.rasterImageMimeType()
+        if (imageMime != null) {
+            workspaceRepository.readImageInRootfs(workspaceId, path, imageMime)
         } else {
             val text = workspaceRepository.readTextInRootfs(workspaceId, path)
             listOf(
@@ -348,7 +357,7 @@ private fun createShellOutputTool(background: BackgroundShell) = Tool(
     },
     execute = {
         val params = it.jsonObject
-        val taskId = params.string("task_id") ?: error("task_id is required")
+        val taskId = params.string("task_id") ?: params.string("taskId") ?: error("task_id is required")
         val waitMillis = (params.string("wait")?.toLongOrNull() ?: 0L)
             .coerceIn(0L, SHELL_TIMEOUT_MAX_SECONDS) * 1_000L
         val result = background.manager.readOutput(background.conversationId, taskId, waitMillis)
@@ -381,7 +390,8 @@ private fun createShellKillTool(background: BackgroundShell) = Tool(
         )
     },
     execute = {
-        val taskId = it.jsonObject.string("task_id") ?: error("task_id is required")
+        val params = it.jsonObject
+        val taskId = params.string("task_id") ?: params.string("taskId") ?: error("task_id is required")
         val task = background.manager.kill(background.conversationId, taskId)
         listOf(UIMessagePart.Text(task.toJson().toString()))
     },
@@ -421,11 +431,17 @@ private suspend fun WorkspaceRepository.readRootfsBuffer(
 private suspend fun WorkspaceRepository.readImageInRootfs(
     workspaceId: String,
     path: String,
+    mimeType: String,
 ): List<UIMessagePart> {
     val bytes = readRootfsBuffer(workspaceId, path).toByteArray()
+    val fileName = path.substringAfterLast('/').ifBlank { "image.${mimeType.substringAfter('/')}" }
 
     val filesManager = getKoin().get<FilesManager>()
-    val uris = filesManager.createChatFilesByByteArrays(listOf(bytes))
+    val uris = filesManager.createChatFilesByByteArrays(
+        byteArrays = listOf(bytes),
+        displayName = fileName,
+        mimeType = mimeType,
+    )
     return listOf(
         UIMessagePart.Image(url = uris.first().toString()),
         UIMessagePart.Text(

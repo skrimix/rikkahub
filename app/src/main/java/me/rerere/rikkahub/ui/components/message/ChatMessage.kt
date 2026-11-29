@@ -416,8 +416,8 @@ private fun MessagePartsBlock(
                 }
             }
 
-            is MessagePartBlock.ChartBlock -> key(block.index) {
-                val spec = remember(block.tool.input) { ChartSpec.fromJson(block.tool.inputAsJson()) }
+            is MessagePartBlock.ChartBlock -> key(block.key) {
+                val spec = remember(block.specJson) { ChartSpec.fromJson(block.specJson) }
                 spec?.let { ChartCard(spec = it) }
             }
 

@@ -1,11 +1,15 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.ui.util.fastForEachIndexed
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import me.rerere.ai.ui.CodeModeMetadata
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isCommentary
+import me.rerere.ai.ui.metadataAs
+import me.rerere.rikkahub.data.ai.tools.codemode.CODEMODE_TOOL_NAME
 import me.rerere.rikkahub.utils.JsonInstant
 
 internal const val CHART_DISPLAY_TOOL_NAME = "chart_display"
@@ -38,8 +42,8 @@ sealed interface MessagePartBlock {
     data class ThinkingBlock(val steps: List<ThinkingStep>) : MessagePartBlock
     data class ContentBlock(val part: UIMessagePart, val index: Int) : MessagePartBlock
 
-    /** 成功执行的 chart_display 工具调用, 在正文中以图表卡片展示 */
-    data class ChartBlock(val tool: UIMessagePart.Tool, val index: Int) : MessagePartBlock
+    /** 成功执行的 chart_display 或 codemode 内生成的图表, 在正文中以图表卡片展示 */
+    data class ChartBlock(val specJson: JsonElement, val key: String) : MessagePartBlock
 }
 
 /**
@@ -76,9 +80,21 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
             is UIMessagePart.Tool -> {
                 if (part.isSuccessfulChartDisplay()) {
                     flushThinkingSteps()
-                    result.add(MessagePartBlock.ChartBlock(part, index))
+                    result.add(MessagePartBlock.ChartBlock(specJson = part.inputAsJson(), key = "$index"))
                 } else {
                     currentThinkingSteps.add(ThinkingStep.ToolStep(part))
+                    val codeModeCharts = part.codeModeCharts()
+                    if (codeModeCharts.isNotEmpty()) {
+                        flushThinkingSteps()
+                        codeModeCharts.forEachIndexed { chartIdx, chartSpec ->
+                            result.add(
+                                MessagePartBlock.ChartBlock(
+                                    specJson = chartSpec,
+                                    key = "${index}_chart_$chartIdx",
+                                )
+                            )
+                        }
+                    }
                 }
             }
 
@@ -105,4 +121,9 @@ private fun UIMessagePart.Tool.isSuccessfulChartDisplay(): Boolean {
     val outputText = output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
     val result = runCatching { JsonInstant.parseToJsonElement(outputText) }.getOrNull() as? JsonObject
     return (result?.get("success") as? JsonPrimitive)?.booleanOrNull == true
+}
+
+private fun UIMessagePart.Tool.codeModeCharts(): List<JsonObject> {
+    if (toolName != CODEMODE_TOOL_NAME || !isExecuted) return emptyList()
+    return output.firstOrNull()?.metadataAs<CodeModeMetadata>()?.charts.orEmpty()
 }
