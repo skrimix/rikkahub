@@ -52,8 +52,10 @@ private const val CODEMODE_MEMORY_LIMIT_BYTES = 128L * 1024 * 1024
 private const val CODEMODE_MAX_STACK_BYTES = 512L * 1024
 private const val MAX_OUTPUT_CHARS_HARD_LIMIT = 4 * 1024 * 1024
 private const val MAX_OUTPUT_ITEMS = 10_000
-private const val ARGS_PREVIEW_MAX_CHARS = 180
-private const val ERROR_PREVIEW_MAX_CHARS = 400
+private const val ARGS_PREVIEW_MAX_CHARS = 8_000
+private const val ARG_VALUE_PREVIEW_MAX_CHARS = 4_000
+private const val ARGS_PREVIEW_MAX_ENTRIES = 24
+private const val ERROR_PREVIEW_MAX_CHARS = 2_000
 private const val CHARS_PER_TOKEN = 4
 
 private val codecJson = Json { ignoreUnknownKeys = true }
@@ -481,11 +483,50 @@ private fun describeJsonValueType(value: JsonElement): String = when (value) {
 
 private fun previewArgs(args: JsonObject): String? {
     if (args.isEmpty()) return null
-    val raw = args.toString()
-    return if (raw.length <= ARGS_PREVIEW_MAX_CHARS) {
+    val compacted = buildJsonObject {
+        args.entries.take(ARGS_PREVIEW_MAX_ENTRIES).forEach { (key, value) ->
+            put(key, truncateArgElement(value))
+        }
+    }
+    val raw = compacted.toString()
+    return if (args.size <= ARGS_PREVIEW_MAX_ENTRIES && raw.length <= ARGS_PREVIEW_MAX_CHARS) {
         raw
     } else {
-        raw.take(ARGS_PREVIEW_MAX_CHARS - 1) + "…"
+        raw.removeSuffix("}").take(ARGS_PREVIEW_MAX_CHARS - 1) + "…"
+    }
+}
+
+private fun truncateArgElement(element: JsonElement): JsonElement = when (element) {
+    is JsonPrimitive -> if (element.isString && element.content.length > ARG_VALUE_PREVIEW_MAX_CHARS) {
+        JsonPrimitive(element.content.take(ARG_VALUE_PREVIEW_MAX_CHARS - 1) + "…")
+    } else {
+        element
+    }
+
+    is JsonArray -> {
+        val capped = buildJsonArray {
+            element.take(ARGS_PREVIEW_MAX_ENTRIES).forEach { add(truncateArgElement(it)) }
+        }
+        val raw = capped.toString()
+        if (element.size <= ARGS_PREVIEW_MAX_ENTRIES && raw.length <= ARG_VALUE_PREVIEW_MAX_CHARS) {
+            capped
+        } else {
+            JsonPrimitive(raw.removeSuffix("]").take(ARG_VALUE_PREVIEW_MAX_CHARS - 2) + "…]")
+        }
+    }
+
+    is JsonObject -> {
+        val capped = buildJsonObject {
+            element.entries.take(ARGS_PREVIEW_MAX_ENTRIES).forEach { (k, v) ->
+                put(k, truncateArgElement(v))
+            }
+        }
+        val raw = capped.toString()
+        if (element.size <= ARGS_PREVIEW_MAX_ENTRIES && raw.length <= ARG_VALUE_PREVIEW_MAX_CHARS) {
+            capped
+        } else {
+            JsonPrimitive(raw.removeSuffix("}").take(ARG_VALUE_PREVIEW_MAX_CHARS - 2) + "…}")
+        }
     }
 }
 
