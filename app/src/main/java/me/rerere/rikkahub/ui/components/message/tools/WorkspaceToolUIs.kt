@@ -291,7 +291,7 @@ private fun FileContentPreview(path: String?, code: String) {
 }
 
 /**
- * 工作空间执行 Shell: 摘要显示退出状态与输出首部, 详情为命令 + stdout/stderr
+ * 工作空间执行 Shell: 有 description 时标题用它, 命令放进摘要; 摘要显示退出状态与输出首部, 详情为命令 + stdout/stderr
  */
 object ShellToolUI : ToolUIRenderer by ShellToolRenderer("workspace_shell")
 
@@ -303,36 +303,61 @@ private class ShellToolRenderer(
 ) : ToolUIRenderer {
     private val TITLE_MAX_CHARS = 40
     private val SUMMARY_MAX_LINES = 8
+    private val SUMMARY_COMMAND_MAX_LINES = 3
+
+    private fun descriptionOf(context: ToolUIContext): String? =
+        context.arguments.getStringContent("description")?.trim()?.takeIf { it.isNotEmpty() }
 
     override fun icon(context: ToolUIContext): ImageVector = HugeIcons.ComputerTerminal01
 
     @Composable
     override fun title(context: ToolUIContext): String {
+        descriptionOf(context)?.let { return it }
         val command = context.arguments.getStringContent("command") ?: return stringResource(R.string.tool_ui_shell_default)
         val preview = command.replace("\n", " ").trim()
         val truncated = if (preview.length > TITLE_MAX_CHARS) preview.take(TITLE_MAX_CHARS) + "…" else preview
         return if (phoneShell) "Device shell: $truncated" else stringResource(R.string.tool_ui_shell, truncated)
     }
 
-    override fun hasSummary(context: ToolUIContext): Boolean = context.content != null
+    // 标题换成 description 后命令要在摘要里露出来, 等待审批时用户才看得到要执行什么
+    override fun hasSummary(context: ToolUIContext): Boolean =
+        context.content != null || descriptionOf(context) != null
 
     @Composable
     override fun Summary(context: ToolUIContext) {
-        val content = context.content ?: return
-        content.getStringContent("error")?.let {
-            Text(content.getStringContent("message") ?: it, color = MaterialTheme.colorScheme.error)
-            return
-        }
+        val content = context.content
+        val command = context.arguments.getStringContent("command")?.trim()
+            .takeIf { descriptionOf(context) != null && !it.isNullOrEmpty() }
+        val errorText = content?.getStringContent("error")?.let { content.getStringContent("message") ?: it }
         val combined = remember(content) {
-            listOf(content.getStringContent("stdout"), content.getStringContent("stderr"))
+            listOf(content?.getStringContent("stdout"), content?.getStringContent("stderr"))
                 .filterNot { it.isNullOrBlank() }
                 .joinToString("\n")
                 .trim()
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ShellExitStatus(content, MaterialTheme.typography.labelSmall)
-            if (phoneShell) PhoneShellIdentity(content)
-            if (content.boolean("truncated") == true) Text("Output truncated", style = MaterialTheme.typography.labelSmall)
+            if (command != null) {
+                Text(
+                    text = command,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = SUMMARY_COMMAND_MAX_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (errorText != null) {
+                Text(errorText, color = MaterialTheme.colorScheme.error)
+                return@Column
+            }
+            if (content != null) {
+                ShellExitStatus(content, MaterialTheme.typography.labelSmall)
+                if (phoneShell) PhoneShellIdentity(content)
+                if (content.boolean("truncated") == true) {
+                    Text("Output truncated", style = MaterialTheme.typography.labelSmall)
+                }
+            }
             if (combined.isNotEmpty()) {
                 Box(
                     modifier = Modifier
@@ -379,7 +404,8 @@ private class ShellToolRenderer(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = if (phoneShell) "Device shell (Shizuku)" else stringResource(R.string.tool_ui_shell_default),
+                    text = descriptionOf(context)
+                        ?: if (phoneShell) "Device shell (Shizuku)" else stringResource(R.string.tool_ui_shell_default),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )

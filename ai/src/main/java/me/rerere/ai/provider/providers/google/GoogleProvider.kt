@@ -392,33 +392,32 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                         ModelRegistry.GEMINI_3_SERIES.match(modelId = params.model.modelId) ||
                             ModelRegistry.GEMINI_4.match(modelId = params.model.modelId)
 
-                    when (params.reasoningLevel) {
-                        ReasoningLevel.AUTO -> {} // 自动模式，不设置参数
-
-                        ReasoningLevel.OFF -> {
-                            if (useThinkingLevel) {
+                    if (useThinkingLevel) {
+                        when (params.reasoningLevel) {
+                            ReasoningLevel.AUTO -> {} // 自动模式，不设置参数
+                            ReasoningLevel.OFF -> {
                                 // Preserve Gemini 4 support and restrict minimal to older Gemini 3 Flash families.
                                 val supportsMinimal = ModelRegistry.GEMINI_4.match(modelId = params.model.modelId) ||
                                     params.model.modelId.contains(
                                         Regex("gemini-3(?:\\.[156])?-flash(?:-|$)", RegexOption.IGNORE_CASE)
                                     )
                                 put("thinkingLevel", if (supportsMinimal) "minimal" else "low")
-                            } else if (!isGeminiPro) {
-                                put("thinkingBudget", 0)
-                                put("includeThoughts", false)
                             }
+                            ReasoningLevel.LOW -> put("thinkingLevel", "low")
+                            ReasoningLevel.MEDIUM -> put("thinkingLevel", "medium")
+                            ReasoningLevel.HIGH -> put("thinkingLevel", "high")
+                            ReasoningLevel.XHIGH, ReasoningLevel.MAX -> put("thinkingLevel", "xhigh")
                         }
-
-                        else -> {
-                            if (useThinkingLevel) {
-                                when (params.reasoningLevel) {
-                                    ReasoningLevel.LOW -> put("thinkingLevel", "low")
-                                    ReasoningLevel.MEDIUM -> put("thinkingLevel", "medium")
-                                    else -> put("thinkingLevel", "high") // HIGH, XHIGH
+                    } else {
+                        when (params.reasoningLevel) {
+                            ReasoningLevel.AUTO -> {} // 自动模式，不设置参数
+                            ReasoningLevel.OFF -> {
+                                if (!isGeminiPro) {
+                                    put("thinkingBudget", 0)
+                                    put("includeThoughts", false)
                                 }
-                            } else {
-                                put("thinkingBudget", params.reasoningLevel.budgetTokens)
                             }
+                            else -> put("thinkingBudget", params.reasoningLevel.budgetTokens)
                         }
                     }
                 })
